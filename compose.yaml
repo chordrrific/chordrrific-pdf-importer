@@ -1,0 +1,35 @@
+# Example deployment of the PDF importer provider.
+#
+#   cp .env.example .env    # edit PROVIDER_TOKEN
+#   docker compose up --build    # or: podman compose up --build
+#   ./smoke.sh
+#
+# The service is meant to sit on a private network with Chordrrific; the
+# loopback port publish below is only for local testing. In production
+# remove `ports:` and keep `expose:` so only Chordrrific on the same
+# network can reach it.
+
+services:
+  pdf-importer:
+    build: .
+    restart: unless-stopped
+    environment:
+      PROVIDER_TOKEN: ${PROVIDER_TOKEN:?set PROVIDER_TOKEN in .env}
+      HOST: "0.0.0.0"
+      PORT: "8099"
+    ports:
+      - "127.0.0.1:${PROVIDER_PORT:-8099}:8099"
+    expose:
+      - "8099"
+    # Memory cap so a runaway conversion cannot exhaust the host.
+    mem_limit: ${PROVIDER_MEM_LIMIT:-512m}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null --header="Authorization: Bearer $${PROVIDER_TOKEN}"
+          http://127.0.0.1:8099/api/health/v0
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
